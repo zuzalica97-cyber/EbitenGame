@@ -15,9 +15,10 @@ import (
 const (
 	screenWidth  = 640
 	screenHeight = 480
-	ballSpeed    = 3
-	paddleSpeed  = 6
 )
+
+var paddleSpeed = 6
+var ballSpeed = 3
 
 type Object struct {
 	X, Y, W, H int
@@ -25,6 +26,7 @@ type Object struct {
 
 type Paddle struct {
 	Object
+	pypt int
 }
 
 type Ball struct {
@@ -96,7 +98,8 @@ func (b *Ball) Move() {
 func (g *Game) Reset() {
 	g.ball.X = 0
 	g.ball.Y = 0
-
+	ballSpeed = 3
+	paddleSpeed = 6
 	g.score = 0
 }
 
@@ -117,10 +120,21 @@ func (g *Game) CollideWithPaddle() {
 	if g.ball.X >= g.pabble.X && g.ball.Y >= g.pabble.Y && g.ball.Y <= g.pabble.Y+g.pabble.H {
 		g.ball.dxdt = -g.ball.dxdt
 		g.score++
+		g.Walwe()
 		if g.score > g.highScore {
 			g.highScore = g.score
 		}
 	}
+}
+
+func (g *Game) Walwe() {
+	if g.score%2 == 0 {
+		ballSpeed++
+		paddleSpeed++
+	} else {
+		return
+	}
+
 }
 
 func main() {
@@ -133,6 +147,7 @@ func main() {
 			W: 15,
 			H: 100,
 		},
+		pypt: paddleSpeed,
 	}
 	ball := Ball{
 		Object: Object{
