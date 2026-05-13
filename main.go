@@ -39,6 +39,8 @@ type Game struct {
 	lastUpdate time.Time
 	food       Point
 	gameOver   bool
+	score      int
+	stoneBrick []Point
 }
 
 func (g *Game) Update() error {
@@ -53,7 +55,7 @@ func (g *Game) Update() error {
 	}
 	g.lastUpdate = time.Now()
 
-	g.UpdateSnake(&g.snake, g.direction)
+	g.UpdateSnake(&g.snake, &g.stoneBrick, g.direction)
 	return nil
 }
 
@@ -69,7 +71,7 @@ func (g *Game) MoweSnake() {
 	}
 }
 
-func (g *Game) UpdateSnake(snake *[]Point, direction Point) {
+func (g *Game) UpdateSnake(snake *[]Point, stone *[]Point, direction Point) {
 	head := (*snake)[0]
 
 	newHead := Point{
@@ -77,7 +79,7 @@ func (g *Game) UpdateSnake(snake *[]Point, direction Point) {
 		Y: head.Y + direction.Y,
 	}
 
-	if g.isBadCollision(direction, *snake) {
+	if g.isBadCollision(newHead, *snake, *stone) {
 		g.gameOver = true
 		return
 	}
@@ -87,7 +89,9 @@ func (g *Game) UpdateSnake(snake *[]Point, direction Point) {
 			[]Point{newHead},
 			*snake...,
 		)
-		g.spawnFood()
+		g.spawnFood(snake, stone)
+		g.score++
+		g.stoneWalwe()
 	} else {
 		*snake = append(
 			[]Point{newHead},
@@ -96,16 +100,21 @@ func (g *Game) UpdateSnake(snake *[]Point, direction Point) {
 	}
 }
 
-func (g *Game) isBadCollision(p Point, snake []Point) bool {
+func (g *Game) isBadCollision(p Point, snake []Point, stone []Point) bool {
 
-	if p.X < -1 || p.Y < -1 || p.X >= screenWidth/gridSize || p.Y >= screenWidth/gridSize {
+	if p.X < 0 || p.Y < 0 || p.X >= screenWidth/gridSize || p.Y >= screenHeight/gridSize {
 		fmt.Println("trololo")
 		return true
 	}
 
 	for _, sp := range snake {
 		if sp == p {
-			fmt.Println(sp)
+			return true
+		}
+	}
+
+	for _, sp := range stone {
+		if sp == p {
 			return true
 		}
 	}
@@ -131,9 +140,20 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		float32(g.food.Y*gridSize),
 		gridSize,
 		gridSize,
-		color.RGBA{255, 0, 0, 255},
+		color.RGBA{0, 180, 0, 255},
 		true,
 	)
+	for _, s := range g.stoneBrick {
+		vector.FillRect(
+			screen,
+			float32(s.X*gridSize),
+			float32(s.Y*gridSize),
+			gridSize,
+			gridSize,
+			color.RGBA{128, 128, 128, 255},
+			true,
+		)
+	}
 
 	if g.gameOver {
 		face := &text.GoTextFace{
@@ -161,13 +181,78 @@ func (g *Game) Draw(screen *ebiten.Image) {
 
 	}
 
+	faceScore := &text.GoTextFace{
+		Source: mplusFaceSource,
+		Size:   25,
+	}
+
+	opS := &text.DrawOptions{}
+
+	opS.GeoM.Translate(10, 10)
+
+	opS.ColorScale.ScaleWithColor(color.RGBA{0, 180, 150, 255})
+
+	scoreStr := "Score: " + fmt.Sprint(g.score)
+	text.Draw(screen, scoreStr, faceScore, opS)
 }
 
-func (g *Game) spawnFood() {
-	g.food = Point{
+func (g *Game) spawnFood(snake *[]Point, stone *[]Point) {
+	var foodX, foodY int
+	i := false
+
+	for i == false {
+		foodX, foodY = g.goodSpawn(snake)
+
+		for _, sp := range *stone {
+			if sp.X == foodX || sp.Y == foodY {
+				i = false
+				fmt.Println("stone")
+			}
+		}
+		i = true
+	}
+
+	g.food = Point{foodX, foodY}
+
+}
+
+func (g *Game) goodSpawn(snake *[]Point) (int, int) {
+	i := false
+	var foodX int
+	var foodY int
+	for i == false {
+		foodX = rand.IntN(screenWidth / gridSize)
+		foodY = rand.IntN(screenHeight / gridSize)
+
+		for _, sp := range *snake {
+			if sp.X == foodX || sp.Y == foodY {
+				i = false
+				fmt.Println("snake")
+			}
+		}
+		i = true
+	}
+	return foodX, foodY
+}
+
+func (g *Game) stoneWalwe() {
+	if g.score%2 == 0 {
+		g.spawnStone(&g.stoneBrick)
+	} else {
+		return
+	}
+}
+
+func (g *Game) spawnStone(stone *[]Point) {
+	NewStone := Point{
 		rand.IntN(screenWidth / gridSize),
 		rand.IntN(screenHeight / gridSize),
 	}
+
+	*stone = append(
+		[]Point{NewStone},
+		*stone...,
+	)
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
@@ -195,7 +280,7 @@ func main() {
 		direction: Point{X: 1, Y: 0},
 	}
 
-	g.spawnFood()
+	g.spawnFood(&g.snake, &g.stoneBrick)
 
 	ebiten.SetWindowSize(screenWidth, screenHeight)
 	ebiten.SetWindowTitle("Snake")
